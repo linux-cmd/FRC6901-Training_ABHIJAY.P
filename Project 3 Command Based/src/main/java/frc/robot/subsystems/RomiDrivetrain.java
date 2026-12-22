@@ -4,43 +4,84 @@
 
 package frc.robot.subsystems;
 
+import edu.wpi.first.math.system.plant.DCMotor;
+import edu.wpi.first.math.system.plant.LinearSystemId;
+import edu.wpi.first.math.util.Units;
 import edu.wpi.first.wpilibj.Encoder;
-import edu.wpi.first.wpilibj.motorcontrol.Spark;
+import edu.wpi.first.wpilibj.RobotBase;
+import edu.wpi.first.wpilibj.RobotController;
 import edu.wpi.first.wpilibj.drive.DifferentialDrive;
+import edu.wpi.first.wpilibj.motorcontrol.Spark;
+import edu.wpi.first.wpilibj.simulation.DifferentialDrivetrainSim;
+import edu.wpi.first.wpilibj.simulation.EncoderSim;
+import edu.wpi.first.wpilibj.smartdashboard.Field2d;
+import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
 import edu.wpi.first.wpilibj2.command.SubsystemBase;
 
 public class RomiDrivetrain extends SubsystemBase {
+  public enum DriveMode {
+    SLOW,
+    NORMAL,
+    FAST
+  }
+
   private static final double kCountsPerRevolution = 1440.0;
   private static final double kWheelDiameterInch = 2.75591; // 70 mm
 
-  // The Romi has the left and right motors set to
-  // PWM channels 0 and 1 respectively
+  // The Romi's motor PWM channels and encoder DIO channels are built in.
   private final Spark m_leftMotor = new Spark(0);
   private final Spark m_rightMotor = new Spark(1);
-
-  // The Romi has onboard encoders that are hardcoded
-  // to use DIO pins 4/5 and 6/7 for the left and right
   private final Encoder m_leftEncoder = new Encoder(4, 5);
   private final Encoder m_rightEncoder = new Encoder(6, 7);
-
-  // Set up the differential drive controller
   private final DifferentialDrive m_diffDrive = new DifferentialDrive(m_leftMotor, m_rightMotor);
 
-  /** Creates a new RomiDrivetrain. */
+  // Use the same desktop drivetrain model as Project 1.
+  private final DifferentialDrivetrainSim m_sim =
+      new DifferentialDrivetrainSim(
+          LinearSystemId.identifyDrivetrainSystem(1.98, 0.2, 1.5, 0.3),
+          DCMotor.getCIM(2), 8, 0.787, 0.0762, null);
+  private final EncoderSim m_leftEncoderSim = new EncoderSim(m_leftEncoder);
+  private final EncoderSim m_rightEncoderSim = new EncoderSim(m_rightEncoder);
+  private final Field2d m_field = new Field2d();
+  private double m_leftEncoderZeroMeters;
+  private double m_rightEncoderZeroMeters;
+  private DriveMode m_driveMode = DriveMode.NORMAL;
+
   public RomiDrivetrain() {
-    // Use inches as unit for encoder distances
-    m_leftEncoder.setDistancePerPulse((Math.PI * kWheelDiameterInch) / kCountsPerRevolution);
-    m_rightEncoder.setDistancePerPulse((Math.PI * kWheelDiameterInch) / kCountsPerRevolution);
+    double inchesPerPulse = Math.PI * kWheelDiameterInch / kCountsPerRevolution;
+    m_leftEncoder.setDistancePerPulse(inchesPerPulse);
+    m_rightEncoder.setDistancePerPulse(inchesPerPulse);
     resetEncoders();
+    if (RobotBase.isSimulation()) {
+      SmartDashboard.putData("Field", m_field);
+    }
   }
 
-  public void arcadeDrive(double xaxisSpeed, double zaxisRotate) {
-    m_diffDrive.arcadeDrive(xaxisSpeed, zaxisRotate);
+  public void arcadeDrive(double forward, double turn) {
+    m_diffDrive.setMaxOutput(switch (m_driveMode) {
+      case SLOW -> 0.50;
+      case NORMAL -> 0.75;
+      case FAST -> 1.00;
+    });
+    m_diffDrive.arcadeDrive(forward, turn);
+  }
+
+  public void setDriveMode(DriveMode mode) {
+    m_driveMode = mode;
+  }
+
+  public void stop() {
+    m_diffDrive.stopMotor();
   }
 
   public void resetEncoders() {
     m_leftEncoder.reset();
     m_rightEncoder.reset();
+    if (RobotBase.isSimulation()) {
+      // Zero the readings without moving the simulated robot back to the origin.
+      m_leftEncoderZeroMeters = m_sim.getLeftPositionMeters();
+      m_rightEncoderZeroMeters = m_sim.getRightPositionMeters();
+    }
   }
 
   public double getLeftDistanceInch() {
@@ -52,12 +93,17 @@ public class RomiDrivetrain extends SubsystemBase {
   }
 
   @Override
-  public void periodic() {
-    // This method will be called once per scheduler run
-  }
-
-  @Override
   public void simulationPeriodic() {
-    // This method will be called once per scheduler run during simulation
+    double batteryVoltage = RobotController.getInputVoltage();
+    m_sim.setInputs(m_leftMotor.get() * batteryVoltage, m_rightMotor.get() * batteryVoltage);
+    m_sim.update(0.02);
+
+    m_leftEncoderSim.setDistance(
+        Units.metersToInches(m_sim.getLeftPositionMeters() - m_leftEncoderZeroMeters));
+    m_rightEncoderSim.setDistance(
+        Units.metersToInches(m_sim.getRightPositionMeters() - m_rightEncoderZeroMeters));
+    m_leftEncoderSim.setRate(Units.metersToInches(m_sim.getLeftVelocityMetersPerSecond()));
+    m_rightEncoderSim.setRate(Units.metersToInches(m_sim.getRightVelocityMetersPerSecond()));
+    m_field.setRobotPose(m_sim.getPose());
   }
 }

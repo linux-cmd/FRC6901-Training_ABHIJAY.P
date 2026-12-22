@@ -4,45 +4,46 @@
 
 package frc.robot;
 
-import edu.wpi.first.wpilibj.GenericHID;
-import edu.wpi.first.wpilibj.XboxController;
-import frc.robot.commands.ExampleCommand;
-import frc.robot.subsystems.RomiDrivetrain;
+import edu.wpi.first.wpilibj.DriverStation;
 import edu.wpi.first.wpilibj2.command.Command;
+import edu.wpi.first.wpilibj2.command.Commands;
+import edu.wpi.first.wpilibj2.command.button.CommandXboxController;
+import edu.wpi.first.wpilibj2.command.button.Trigger;
+import frc.robot.subsystems.RomiDrivetrain;
+import frc.robot.subsystems.RomiDrivetrain.DriveMode;
 
-/**
- * This class is where the bulk of the robot should be declared. Since Command-based is a
- * "declarative" paradigm, very little robot logic should actually be handled in the {@link Robot}
- * periodic methods (other than the scheduler calls). Instead, the structure of the robot (including
- * subsystems, commands, and button mappings) should be declared here.
- */
 public class RobotContainer {
-  // The robot's subsystems and commands are defined here...
   private final RomiDrivetrain m_romiDrivetrain = new RomiDrivetrain();
+  private final CommandXboxController m_controller = new CommandXboxController(0);
 
-  private final ExampleCommand m_autoCommand = new ExampleCommand(m_romiDrivetrain);
-
-  /** The container for the robot. Contains subsystems, OI devices, and commands. */
   public RobotContainer() {
-    // Configure the button bindings
+    m_romiDrivetrain.setDefaultCommand(m_romiDrivetrain.runEnd(this::drive, m_romiDrivetrain::stop));
     configureButtonBindings();
   }
 
-  /**
-   * Use this method to define your button->command mappings. Buttons can be created by
-   * instantiating a {@link GenericHID} or one of its subclasses ({@link
-   * edu.wpi.first.wpilibj.Joystick} or {@link XboxController}), and then passing it to a {@link
-   * edu.wpi.first.wpilibj2.command.button.JoystickButton}.
-   */
-  private void configureButtonBindings() {}
+  private void drive() {
+    if (DriverStation.isTeleopEnabled()) {
+      m_romiDrivetrain.arcadeDrive(-m_controller.getLeftY(), -m_controller.getRightX());
+    } else {
+      m_romiDrivetrain.stop();
+    }
+  }
 
-  /**
-   * Use this to pass the autonomous command to the main {@link Robot} class.
-   *
-   * @return the command to run in autonomous
-   */
+  private void configureButtonBindings() {
+    Trigger teleop = new Trigger(DriverStation::isTeleopEnabled);
+    Trigger slow = m_controller.x();
+    Trigger normal = m_controller.a();
+    teleop.onTrue(Commands.runOnce(() -> m_romiDrivetrain.setDriveMode(DriveMode.NORMAL)));
+
+    // Match Project 2 when multiple speed buttons are held. The buttons only change the cap.
+    slow.and(teleop).onTrue(Commands.runOnce(() -> m_romiDrivetrain.setDriveMode(DriveMode.SLOW)));
+    normal.and(teleop).and(slow.negate())
+        .onTrue(Commands.runOnce(() -> m_romiDrivetrain.setDriveMode(DriveMode.NORMAL)));
+    m_controller.b().and(teleop).and(slow.negate()).and(normal.negate())
+        .onTrue(Commands.runOnce(() -> m_romiDrivetrain.setDriveMode(DriveMode.FAST)));
+  }
+
   public Command getAutonomousCommand() {
-    // An ExampleCommand will run in autonomous
-    return m_autoCommand;
+    return m_romiDrivetrain.run(m_romiDrivetrain::stop).withName("Idle autonomous");
   }
 }
