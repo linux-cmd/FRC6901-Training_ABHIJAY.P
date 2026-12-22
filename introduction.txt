@@ -1,2 +1,2 @@
-Name: 
-Fact: 
+Name: Abhijay
+Fact: I'm working through Team 6901's Java and Romi programming course.
