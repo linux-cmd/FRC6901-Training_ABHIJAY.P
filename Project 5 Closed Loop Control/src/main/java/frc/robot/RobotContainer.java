@@ -4,53 +4,38 @@
 
 package frc.robot;
 
-import edu.wpi.first.wpilibj.GenericHID;
+import edu.wpi.first.math.MathUtil;
 import edu.wpi.first.math.controller.PIDController;
-import edu.wpi.first.wpilibj.XboxController;
-import frc.robot.commands.ExampleCommand;
-import frc.robot.subsystems.RomiDrivetrain;
 import edu.wpi.first.wpilibj2.command.Command;
-import edu.wpi.first.wpilibj2.command.InstantCommand;
 import edu.wpi.first.wpilibj2.command.PIDCommand;
-import edu.wpi.first.wpilibj2.command.SequentialCommandGroup;
+import frc.robot.subsystems.RomiDrivetrain;
 
-/**
- * This class is where the bulk of the robot should be declared. Since Command-based is a
- * "declarative" paradigm, very little robot logic should actually be handled in the {@link Robot}
- * periodic methods (other than the scheduler calls). Instead, the structure of the robot (including
- * subsystems, commands, and button mappings) should be declared here.
- */
-@SuppressWarnings("removal")
 public class RobotContainer {
-  // The robot's subsystems and commands are defined here...
+  private static final double kGoalInches = 36.0;
+  private static final double kMaxOutput = 0.55;
+  private static final double kTimeoutSeconds = 5.0;
+  private static final double kP = 0.05;
+  private static final double kD = 0.003;
+
   private final RomiDrivetrain m_romiDrivetrain = new RomiDrivetrain();
 
-  // HINT: You need to set this up.
-  private final PIDCommand m_autoCommand = null;
-
-  /** The container for the robot. Contains subsystems, OI devices, and commands. */
-  public RobotContainer() {
-
-    // Configure the button bindings
-    configureButtonBindings();
-  }
-
-  /**
-   * Use this method to define your button->command mappings. Buttons can be created by
-   * instantiating a {@link GenericHID} or one of its subclasses ({@link
-   * edu.wpi.first.wpilibj.Joystick} or {@link XboxController}), and then passing it to a {@link
-   * edu.wpi.first.wpilibj2.command.button.JoystickButton}.
-   */
-  private void configureButtonBindings() {}
-
-  /**
-   * Use this to pass the autonomous command to the main {@link Robot} class.
-   *
-   * @return the command to run in autonomous
-   */
+  // The training exercise uses PIDCommand, which is deprecated in WPILib 2026.
+  @SuppressWarnings("removal")
   public Command getAutonomousCommand() {
-    // An ExampleCommand will run in autonomous
-    return  m_autoCommand; 
+    PIDController controller = new PIDController(kP, 0.0, kD);
+    controller.setTolerance(1.0, 3.0);
+
+    return new PIDCommand(
+            controller,
+            m_romiDrivetrain::getDistanceInch,
+            kGoalInches,
+            output -> m_romiDrivetrain.setForwardSpeed(
+                MathUtil.clamp(output, -kMaxOutput, kMaxOutput)),
+            m_romiDrivetrain)
+        .until(controller::atSetpoint)
+        .withTimeout(kTimeoutSeconds)
+        .finallyDo(m_romiDrivetrain::stop)
+        .withName("Drive to encoder distance");
   }
 
   public void resetEncoders() {
