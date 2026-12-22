@@ -4,6 +4,11 @@ pluginManagement {
     repositories {
         mavenLocal()
         gradlePluginPortal()
+        // GradleRIO 2021 still needs Grgit 3.0.0 from the former JCenter catalog.
+        maven {
+            url = uri('https://frcmaven.wpi.edu/artifactory/api/download/ex-gradle')
+            content { includeGroup('org.ajoberstar.grgit') }
+        }
         String frcYear = '2021'
         File frcHome
         if (OperatingSystem.current().isWindows()) {

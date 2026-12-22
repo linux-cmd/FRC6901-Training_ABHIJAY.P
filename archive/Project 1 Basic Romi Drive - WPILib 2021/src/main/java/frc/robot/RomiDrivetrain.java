@@ -6,6 +6,7 @@ package frc.robot;
 
 import edu.wpi.first.wpilibj.AnalogGyro;
 import edu.wpi.first.wpilibj.Encoder;
+import edu.wpi.first.wpilibj.RobotBase;
 import edu.wpi.first.wpilibj.RobotController;
 import edu.wpi.first.wpilibj.Spark;
 import edu.wpi.first.wpilibj.drive.DifferentialDrive;
@@ -28,7 +29,8 @@ public class RomiDrivetrain extends SubsystemBase {
 
   // Romi Encoder Constants
   private static final double kCountsPerRevolution = 1440.0;
-  private static final double kWheelDiameterInch = 2.75591; // 70 mm
+  private static final double kWheelDiameterMeters = 0.07;
+  private static final double kMetersPerInch = 0.0254;
 
   // The Romi has the left and right motors set to
   // PWM channels 0 and 1 respectively
@@ -61,9 +63,12 @@ public class RomiDrivetrain extends SubsystemBase {
 
   /** Creates a new RomiDrivetrain. */
   public RomiDrivetrain() {
-    // Use inches as unit for encoder distances
-    mLeftEncoder.setDistancePerPulse((Math.PI * kWheelDiameterInch) / kCountsPerRevolution);
-    mRightEncoder.setDistancePerPulse((Math.PI * kWheelDiameterInch) / kCountsPerRevolution);
+    // The simulated plant expects positive voltage to move either wheel forward.
+    if (RobotBase.isSimulation()) {
+      mDiffDrive.setRightSideInverted(false);
+    }
+    mLeftEncoder.setDistancePerPulse((Math.PI * kWheelDiameterMeters) / kCountsPerRevolution);
+    mRightEncoder.setDistancePerPulse((Math.PI * kWheelDiameterMeters) / kCountsPerRevolution);
     SmartDashboard.putData("Field", mField);
     resetEncoders();
   }
@@ -83,11 +88,11 @@ public class RomiDrivetrain extends SubsystemBase {
   }
 
   public double getLeftDistanceInch() {
-    return mLeftEncoder.getDistance();
+    return mLeftEncoder.getDistance() / kMetersPerInch;
   }
 
   public double getRightDistanceInch() {
-    return mRightEncoder.getDistance();
+    return mRightEncoder.getDistance() / kMetersPerInch;
   }
 
   @Override
@@ -105,7 +110,7 @@ public class RomiDrivetrain extends SubsystemBase {
 
   @Override
   public void periodic() {
-    mOdometry.update(Rotation2d.fromDegrees(mGyro.getAngleY()), mLeftEncoder.getDistance(), mRightEncoder.getDistance());
+    mOdometry.update(Rotation2d.fromDegrees(-mGyro.getAngleY()), mLeftEncoder.getDistance(), mRightEncoder.getDistance());
     mField.setRobotPose(mOdometry.getPoseMeters());
   }
 }

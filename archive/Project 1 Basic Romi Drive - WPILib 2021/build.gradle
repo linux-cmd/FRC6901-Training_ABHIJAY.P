@@ -11,6 +11,15 @@ def ROBOT_MAIN_CLASS = "frc.robot.Main"
 // Set this to true to enable desktop support.
 def includeDesktopSupport = true
 
+repositories {
+    // Use the artifact download endpoint for the 2021 WPILib coordinates.
+    maven {
+        url = uri('https://frcmaven.wpi.edu/artifactory/api/download/release')
+        content { includeGroupByRegex('edu\\.wpi\\.first(\\..*)?') }
+    }
+    mavenCentral()
+}
+
 // Defining my dependencies. In this case, WPILib (+ friends), and vendor libraries.
 // Also defines JUnit 4.
 dependencies {
