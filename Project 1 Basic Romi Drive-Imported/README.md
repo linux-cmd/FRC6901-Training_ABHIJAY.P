@@ -1,6 +1,18 @@
 # Project 1 Course: Make the Romi Drive
 
-Welcome! This is a guided lesson, not a timed test. You will learn a little, try one small step, and check what happened before moving on. The goal is to make the simulated Romi respond to your PS4 controller. I’ll explain the ideas and show you where to look, but you will write the exercise code yourself.
+The goal is to make a simulated Romi drive with a gamepad. The lessons below walk through the exercise from the starter code. If you’re trying the completed version, start with the controls here.
+
+## How the finished drive works
+
+Assign your controller to `Joystick[0]` in Sim GUI and select **Teleop**. The left stick moves the Romi forward and backward. The right stick steers it left and right. `teleopPeriodic()` reads both sticks each loop and sends the two values to `arcadeDrive()`.
+
+The sticks report negative for up and positive for right. The drivetrain expects positive for forward and positive for a left turn, so `Robot.java` flips both signs. The drivetrain already handles small stick drift. Leaving Teleop clears the last drive command, and Autonomous keeps the motors at zero.
+
+### What I checked
+
+`.\gradlew.bat clean build` passed with the WPILib 2026 Java 17 JDK, and the built robot program opened the **Robot Simulation** window. Gradle reported `test NO-SOURCE`, so I ran a separate headless WPILib simulation check. It exercised forward and reverse, both turns, steering while driving, centered sticks, controller disconnect and reconnect, and switching out of Teleop. The check used simulated joystick inputs. A physical PS4 controller and Romi still need a hands-on check.
+
+The first simulation check caught a backwards turn on the dashboard even though the wheel outputs were correct. The Romi gyro reports clockwise angles, so the drivetrain now flips that angle for WPILib’s counterclockwise field heading. The check also caught a motor safety timeout while enabled in Autonomous. Sending zero output each Autonomous loop cleared the warning. Encoder distances now use meters for simulation and odometry, with the inch accessors converting the result back to inches.
 
 ## What you will learn
 
@@ -15,7 +27,7 @@ By the end, you should understand how to:
 ## Lesson 0: Open the right project
 
 1. In VS Code, choose **File > Open Workspace from File...**.
-2. Open `FRC6901-Project-1.code-workspace`.
+2. Open `FRC6901-Project-1.code-workspace` if you have it locally. Otherwise, choose **File > Open Folder...** and open `Project 1 Basic Romi Drive-Imported`.
 3. In Explorer, open `src/main/java/frc/robot/Robot.java`.
 4. Confirm the terminal or Explorer shows the Project 1 folder, not the repository root or another project.
 
@@ -46,8 +58,10 @@ Learning checkpoint: In your own words, point to the method that repeats during 
 1. Plug the PS4 controller into your computer with a USB cable.
 2. Open the Command Palette with **Ctrl+Shift+P** and choose **WPILib: Simulate Robot Code**. If asked, choose **Sim GUI**, then **OK**.
 3. In Robot Simulation, find **System Joysticks**. Your controller may be named **Wireless Controller**.
-4. Drag it onto `Joystick[0]` in the **Joysticks** panel.
-5. Keep the robot **Disabled**. Move one stick at a time and observe the axis values.
+4. Drag it onto `Joystick[0]` in the **Joysticks** panel. Turn on **Map gamepad** below the controller if that option is available.
+5. Keep the robot **Disabled**. Check that moving the left stick up and down changes `Axis[1]`, and moving the right stick left and right changes `Axis[4]`. Those are the axes `XboxController` uses for this project.
+
+If you're using a keyboard, assign **Keyboard 0** to `Joystick[0]` and open **DS > Keyboard 0 Settings**. Set the axis count to at least five. On axis 1, set **Decrease** to W and **Increase** to S. On axis 4, set **Decrease** to A and **Increase** to D. Use a positive decay rate so the axes return to zero when you release the keys.
 
 An **axis** is a number that changes as you move a stick. Values are usually between `-1` and `1`; the sign tells you which direction. Record which axis changes for forward/back and which changes for turning. Do not guess—the PS4 layout can differ from what you expect.
 
@@ -57,7 +71,7 @@ Learning checkpoint: You should know the controller's port and the two axis numb
 
 ## Lesson 3: Make a controller object
 
-Look near the top of `Robot.java` at its `import` lines. An **import** tells Java which library class you want to use. This starter file already imports `XboxController`; WPILib uses that controller class for a standard gamepad layout, including many PS4 setups. You can compare the values you observe in the simulator with the controller documentation linked below.
+Look near the top of `Robot.java` at its `import` lines. An **import** tells Java which library class you want to use. The starter file already imports `XboxController`, which reads the standard layout you get with **Map gamepad**. You can compare the values you observe in the simulator with the controller documentation linked below.
 
 Your task in this lesson is to create a controller object for port 0 as a field in `Robot`, near the existing drivetrain field.
 
@@ -106,7 +120,7 @@ Make one small edit at a time. Save, build, and read the first error if the buil
 5. Confirm the controller is assigned to `Joystick[0]`.
 6. Select **Teleop** in the Robot State panel. Test one direction at a time, then release the sticks. Select **Disabled** before closing the simulator.
 
-If a direction is reversed, use the axis values you observed to reason about the sign. Change only the relevant input, then build and test again.
+If the wrong stick or trigger moves the robot, check **Map gamepad** and watch the axes in the **Joysticks** panel. If the correct stick moves it in the wrong direction, compare the sign shown in the panel with the signs in `teleopPeriodic()`.
 
 ## A helpful debugging routine
 
