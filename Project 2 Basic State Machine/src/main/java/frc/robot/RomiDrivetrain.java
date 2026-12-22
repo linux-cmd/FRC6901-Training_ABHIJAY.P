@@ -20,11 +20,20 @@ import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
 import edu.wpi.first.math.system.LinearSystem;
 import edu.wpi.first.math.system.plant.DCMotor;
 import edu.wpi.first.math.system.plant.LinearSystemId;
+import edu.wpi.first.math.util.Units;
 import edu.wpi.first.wpilibj2.command.SubsystemBase;
 import edu.wpi.first.math.VecBuilder;
 import edu.wpi.first.math.numbers.N2;
 
 public class RomiDrivetrain extends SubsystemBase {
+
+  public enum DriveMode {
+    SLOW,
+    NORMAL,
+    FAST
+  }
+
+  private DriveMode mDriveMode = DriveMode.NORMAL;
 
   // Romi Encoder Constants
   private static final double kCountsPerRevolution = 1440.0;
@@ -62,20 +71,31 @@ public class RomiDrivetrain extends SubsystemBase {
 
   /** Creates a new RomiDrivetrain. */
   public RomiDrivetrain() {
-    // Use inches as unit for encoder distances
-    mLeftEncoder.setDistancePerPulse((Math.PI * kWheelDiameterInch) / kCountsPerRevolution);
-    mRightEncoder.setDistancePerPulse((Math.PI * kWheelDiameterInch) / kCountsPerRevolution);
+    // The simulated wheel distances and Field2d pose both use meters.
+    double metersPerPulse = Math.PI * Units.inchesToMeters(kWheelDiameterInch) / kCountsPerRevolution;
+    mLeftEncoder.setDistancePerPulse(metersPerPulse);
+    mRightEncoder.setDistancePerPulse(metersPerPulse);
     SmartDashboard.putData("Field", mField);
     resetEncoders();
   }
 
   /**
-   * Commands the drivetrain through an arcade drive style. HINT: this is useful for your purposes.
+   * Commands the drivetrain through an arcade drive style.
    * @param xaxisSpeed The speed at which the robot goes forward and backward. Should be a number between -1 and 1.
-   * @param zaxisRotate The speed at which the spins clockwise and counterclockwise. Should be a number between -1 and 1.
+   * @param zaxisRotate The turn input from -1 to 1. Positive turns counterclockwise.
    */
   public void arcadeDrive(double xaxisSpeed, double zaxisRotate) {
+    // Cap the mixed wheel outputs so the same mode limits steering and forward travel.
+    mDiffDrive.setMaxOutput(switch (mDriveMode) {
+      case SLOW -> 0.50;
+      case NORMAL -> 0.75;
+      case FAST -> 1.00;
+    });
     mDiffDrive.arcadeDrive(xaxisSpeed, zaxisRotate);
+  }
+
+  public void setDriveMode(DriveMode mode) {
+    mDriveMode = mode;
   }
 
   public void resetEncoders() {
@@ -84,11 +104,11 @@ public class RomiDrivetrain extends SubsystemBase {
   }
 
   public double getLeftDistanceInch() {
-    return mLeftEncoder.getDistance();
+    return Units.metersToInches(mLeftEncoder.getDistance());
   }
 
   public double getRightDistanceInch() {
-    return mRightEncoder.getDistance();
+    return Units.metersToInches(mRightEncoder.getDistance());
   }
 
   @Override
@@ -106,7 +126,9 @@ public class RomiDrivetrain extends SubsystemBase {
 
   @Override
   public void periodic() {
-    mOdometry.update(Rotation2d.fromDegrees(mGyro.getAngleY()), mLeftEncoder.getDistance(), mRightEncoder.getDistance());
+    // The Romi gyro counts clockwise, while WPILib field headings count counterclockwise.
+    Rotation2d heading = Rotation2d.fromDegrees(-mGyro.getAngleY());
+    mOdometry.update(heading, mLeftEncoder.getDistance(), mRightEncoder.getDistance());
     mField.setRobotPose(mOdometry.getPoseMeters());
   }
 }

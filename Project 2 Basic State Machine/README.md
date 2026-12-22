@@ -4,6 +4,18 @@ In this project, you will build upon the first project by making the romi have d
 
 Ideally, you'll accomplish this through adding a basic state machine (see below) to the RomiDrivetrain class and add code in the teleop periodic method of Robot.java to bind the Xbox Buttons to different states.
 
+## Try the finished drive
+
+Assign a gamepad to `Joystick[0]` and enter **Teleop**. The left stick drives forward and backward, and the right stick steers. The drivetrain remembers the selected mode when you let go of its button.
+
+| Xbox button | Mode | Maximum wheel output |
+| --- | --- | --- |
+| X | Slow | 50% |
+| A | Normal | 75% |
+| B | Fast | 100% |
+
+Each Teleop session starts in Normal. The slower mode takes priority if several speed buttons are held. Try holding the same amount of throttle while switching modes so you can see what the output cap does. The headless simulation checked all three caps, steering in Slow, simultaneous buttons, and the reset on re-entering Teleop.
+
 ### State Machine
 A state machine effectively models a program with a finite number of states and it manages the actions at each state and how the program transitions between states. For example, a rocket has a finite number of states such as Lift Off, stage separation, etc. and it generally uses a state machine that manages what the rocket does at each of those states and what conditions are necessary to go to the next state.
 
